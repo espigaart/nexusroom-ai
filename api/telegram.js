@@ -234,6 +234,36 @@ function allowedChat(chatId) {
 
 async function handler(req, res) {
   if (req.method === 'GET') {
+    // One-time setup relay: caller proves knowledge of the webhook secret via
+    // the same header Telegram sends; the server then registers the webhook
+    // using its own env token + secret, so neither value leaves the server
+    // except to Telegram itself.
+    let setup = false;
+    try { setup = new URL(req.url, 'https://nexusroom-ai.vercel.app').searchParams.get('setup') === '1'; } catch { /* ignore */ }
+    if (setup) {
+      const expectedSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
+      if (!expectedSecret) return res.status(503).json({ error: 'TELEGRAM_WEBHOOK_SECRET belum diset.' });
+      const providedSecret = req.headers && req.headers['x-telegram-bot-api-secret-token'];
+      if (!secretMatches(providedSecret, expectedSecret)) {
+        return res.status(401).json({ error: 'Unauthorized' });
+      }
+      try {
+        await telegram('setWebhook', {
+          url: 'https://nexusroom-ai.vercel.app/api/telegram',
+          secret_token: expectedSecret,
+          allowed_updates: ['message', 'edited_message']
+        });
+        const info = await telegram('getWebhookInfo', {});
+        return res.status(200).json({
+          ok: true,
+          webhook_url: info && info.url,
+          pending_update_count: info && info.pending_update_count,
+          last_error_message: (info && info.last_error_message) || null
+        });
+      } catch (err) {
+        return res.status(502).json({ ok: false, error: err.message });
+      }
+    }
     return res.status(200).json({
       status: 'ok',
       name: 'nexusroom-telegram',
@@ -277,17 +307,30 @@ async function handler(req, res) {
   const request = parseRequest(message.text || message.caption, message.chat.type);
   if (!request) return res.status(200).json({ ok: true, ignored: true });
 
+  // Reply via the webhook response itself (Telegram executes one Bot API
+  // method from the response body). This needs no bot token on the server,
+  // so replies work even if TELEGRAM_BOT_TOKEN env is wrong or missing.
+  function reply(text) {
+    const parts = chunks(text);
+    const body = parts.length > 1
+      ? `${parts[0]}\n\n…(jawaban dipotong, minta ringkasan untuk lanjutannya)`
+      : parts[0];
+    return res.status(200).json({
+      method: 'sendMessage',
+      chat_id: chatId,
+      text: body,
+      reply_to_message_id: message.message_id,
+      allow_sending_without_reply: true,
+      disable_web_page_preview: true
+    });
+  }
   try {
-    await telegram('sendChatAction', { chat_id: chatId, action: 'typing' }).catch(() => null);
     const text = await answer(request);
-    await sendText(chatId, text, message.message_id);
+    return reply(text);
   } catch (err) {
     // Acknowledge Telegram to prevent retry loops and duplicate quota use.
-    try {
-      await sendText(chatId, `NexusRoom error: ${err.message}`, message.message_id);
-    } catch { /* Nothing else can be delivered. */ }
+    return reply(`NexusRoom error: ${err.message}`);
   }
-  return res.status(200).json({ ok: true });
 }
 
 module.exports = handler;
