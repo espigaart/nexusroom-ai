@@ -133,7 +133,7 @@
       <div class="p-3 border-t border-slate-800/80 space-y-2 shrink-0 bg-surface-900/90">
         <button id="openFreeGuideBtn" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 text-indigo-300 text-xs font-medium transition">
           <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-          Panduan API Gratis (Rp0)
+          Koneksi Server NexusRoom
         </button>
         <div class="flex items-center gap-2">
           <button id="exportChatBtn" class="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface-800 hover:bg-surface-700 text-slate-300 text-xs transition" title="Export chat ke Markdown">
@@ -405,6 +405,18 @@
         </button>
       </div>
       <div class="p-5 space-y-4 text-xs">
+        <div class="p-3 rounded-xl bg-surface-850 border border-slate-700/80 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label class="font-medium text-slate-200">Token Server NexusRoom</label>
+            <span id="mcpStatusBadge" class="text-[9px] px-1.5 py-0.5 rounded font-semibold uppercase bg-amber-500/15 text-amber-300">Belum tersambung</span>
+          </div>
+          <input id="mcpTokenInput" type="password" autocomplete="off" placeholder="Paste MCP_AUTH_TOKEN yang sama dengan di Vercel" class="w-full px-3 py-2 rounded-lg bg-surface-900 border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-indigo-500" />
+          <p class="text-[11px] text-slate-500">Token hanya disimpan di localStorage browser ini dan dikirim ke <span class="font-mono text-slate-400">/api/mcp</span> di domain ini. Tanpa token, room jalan Mode Demo. Agent @muse di sini adalah persona kreatif di server, bukan Muse/Rio asli.</p>
+          <div class="flex gap-2">
+            <button id="connectMcpBtn" class="flex-1 px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold transition">Sambungkan</button>
+            <button id="disconnectMcpBtn" class="px-3 py-2 rounded-lg bg-surface-800 hover:bg-surface-700 text-slate-300 font-medium transition">Putuskan</button>
+          </div>
+        </div>
         <div>
           <div class="flex items-center justify-between mb-1">
             <label class="font-medium text-slate-300">Shared Memory (Jumlah pesan terbaca agent)</label>
@@ -445,6 +457,15 @@
       'use strict';
 
       const STORAGE_KEY = 'nexusroom_multi_ai_v1';
+      const MCP_TOKEN_KEY = 'nexusroom_mcp_token_v1';
+      const MCP_ENDPOINT = '/api/mcp';
+      // Handle di UI -> agent di server /api/mcp. @muse = persona kreatif
+      // server (creative), BUKAN Muse/Rio asli; label engine dari server
+      // selalu ditampilkan di balasan agar jujur soal model yang menjawab.
+      const AGENT_SERVER_MAP = { gemini: 'gemini', claude: 'claude', deepseek: 'deepseek', muse: 'creative', creative: 'creative' };
+      let mcpToken = '';
+      try { mcpToken = (localStorage.getItem(MCP_TOKEN_KEY) || '').trim(); } catch (e) { mcpToken = ''; }
+      let mcpConnected = false;
 
       const COLOR_MAP = {
         blue:    { bg: 'bg-blue-500/15',    border: 'border-blue-500/30',    text: 'text-blue-300',    dot: 'bg-blue-400',    avatar: 'from-blue-500 to-indigo-600' },
@@ -497,16 +518,16 @@
             },
             {
               id: 'agent-muse',
-              name: 'Muse',
+              name: 'Muse (persona)',
               handle: 'muse',
-              role: 'Kreatif, Ide & Copywriting',
+              role: 'Kreatif & Copywriting — persona server, bukan Muse asli',
               provider: 'openrouter',
               model: 'deepseek/deepseek-chat-v3-0324:free',
               endpoint: '',
               apiKey: '',
               color: 'fuchsia',
               active: true,
-              systemPrompt: 'Kamu adalah Muse, Creative Director & Copywriter di ruang diskusi multi-agent. Fokus pada angle unik, hook viral, UX yang memikat, dan copywriting tajam dalam bahasa Indonesia.'
+              systemPrompt: 'Kamu adalah persona kreatif NexusRoom (bukan Muse/Rio asli), Creative Director & Copywriter di ruang diskusi multi-agent. Fokus pada angle unik, hook viral, UX yang memikat, dan copywriting tajam dalam bahasa Indonesia.'
             },
             {
               id: 'agent-deepseek',
@@ -532,7 +553,7 @@
                   id: 'msg-welcome',
                   senderType: 'system',
                   senderName: 'NexusRoom',
-                  text: 'Selamat datang di **NexusRoom**! Ketik `@all` (atau langsung ketik pesan) untuk memerintah semua agent aktif sekaligus, atau panggil spesifik seperti `@gemini`, `@claude`, `@muse`. Klik nama agent di sidebar untuk memasukkan API Key gratis (Gemini AI Studio / Groq / OpenRouter) — tanpa key, semua agent tetap bisa langsung dicoba dalam **Mode Demo**.',
+                  text: 'Selamat datang di **NexusRoom**! Ketik `@all` (atau langsung ketik pesan) untuk memerintah semua agent aktif sekaligus, atau panggil spesifik seperti `@gemini`, `@claude`, `@muse`. Buka **Pengaturan** lalu paste token server (MCP_AUTH_TOKEN) untuk menyambungkan room ini ke server NexusRoom — label DEMO hilang dan agent menjawab beneran lewat server. Tanpa token, room jalan **Mode Demo**. Catatan: @muse di sini persona kreatif server, bukan Muse/Rio asli.',
                   timestamp: Date.now()
                 }
               ]
@@ -579,6 +600,12 @@
           if (raw) {
             const parsed = JSON.parse(raw);
             if (parsed && Array.isArray(parsed.rooms) && Array.isArray(parsed.agents) && parsed.rooms.length > 0) {
+              parsed.agents.forEach(a => {
+                if (a && a.handle === 'muse' && a.name === 'Muse') {
+                  a.name = 'Muse (persona)';
+                  a.role = 'Kreatif & Copywriting — persona server, bukan Muse asli';
+                }
+              });
               return parsed;
             }
           }
@@ -666,6 +693,10 @@
         confirmMessage: document.getElementById('confirmMessage'),
         confirmCancelBtn: document.getElementById('confirmCancelBtn'),
         confirmOkBtn: document.getElementById('confirmOkBtn'),
+        mcpTokenInput: document.getElementById('mcpTokenInput'),
+        mcpStatusBadge: document.getElementById('mcpStatusBadge'),
+        connectMcpBtn: document.getElementById('connectMcpBtn'),
+        disconnectMcpBtn: document.getElementById('disconnectMcpBtn'),
         toastContainer: document.getElementById('toastContainer')
       };
 
@@ -861,7 +892,7 @@
       function renderAgents() {
         els.agentList.innerHTML = state.agents.map(agent => {
           const c = COLOR_MAP[agent.color] || COLOR_MAP.blue;
-          const isLive = Boolean(agent.apiKey && agent.apiKey.trim());
+          const isLive = Boolean((mcpConnected && AGENT_SERVER_MAP[String(agent.handle || '').toLowerCase()]) || (agent.apiKey && agent.apiKey.trim()));
           return `
             <div class="group flex items-center gap-2 p-2 rounded-xl border transition ${agent.active ? 'bg-surface-850 border-slate-700/80' : 'bg-surface-900/50 border-slate-800/60 opacity-60'}">
               <button data-toggle-agent="${escapeHtml(agent.id)}" class="w-8 h-8 rounded-lg bg-gradient-to-br ${c.avatar} flex items-center justify-center text-white font-bold text-xs shrink-0 relative shadow-sm" title="${agent.active ? 'Nonaktifkan dari room' : 'Aktifkan di room'}">
@@ -889,10 +920,10 @@
         els.activeRoomBriefPreview.textContent = room.brief || 'Semua agent berbagi konteks room ini.';
 
         const activeAgents = state.agents.filter(a => a.active);
-        const liveAgents = activeAgents.filter(a => a.apiKey && a.apiKey.trim());
+        const liveAgents = activeAgents.filter(a => (mcpConnected && AGENT_SERVER_MAP[String(a.handle || '').toLowerCase()]) || (a.apiKey && a.apiKey.trim()));
         if (liveAgents.length === activeAgents.length && activeAgents.length > 0) {
           els.liveCountBadge.className = 'hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 shrink-0';
-          els.liveCountBadge.textContent = `${liveAgents.length} Live API`;
+          els.liveCountBadge.textContent = mcpConnected ? `Server LIVE · ${liveAgents.length} Agent` : `${liveAgents.length} Live API`;
         } else if (liveAgents.length > 0) {
           els.liveCountBadge.className = 'hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-cyan-500/15 text-cyan-300 border border-cyan-500/25 shrink-0';
           els.liveCountBadge.textContent = `${liveAgents.length} Live · ${activeAgents.length - liveAgents.length} Demo`;
@@ -1062,8 +1093,82 @@
         return { systemPrompt, userPrompt };
       }
 
-      // Live API Caller
+      // --- Koneksi server NexusRoom (/api/mcp, JSON-RPC MCP) ---
+      async function mcpRpc(method, params) {
+        const res = await fetch(MCP_ENDPOINT, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'Authorization': `Bearer ${mcpToken}`
+          },
+          body: JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method, params: params || {} })
+        });
+        let data = null;
+        try { data = await res.json(); } catch (e) { /* non-JSON */ }
+        if (res.status === 401) throw new Error('Token ditolak server (401). Cek MCP_AUTH_TOKEN di Pengaturan, harus sama persis dengan di Vercel.');
+        if (!res.ok) throw new Error((data && data.error && data.error.message) || `Server HTTP ${res.status}`);
+        if (data && data.error) throw new Error(data.error.message || 'Error JSON-RPC dari server.');
+        return data ? data.result : null;
+      }
+
+      async function mcpCallTool(toolName, args) {
+        const result = await mcpRpc('tools/call', { name: toolName, arguments: args || {} });
+        const text = result && Array.isArray(result.content)
+          ? result.content.map(c => c.text || '').join('')
+          : '';
+        if (result && result.isError) throw new Error(text.replace(/^Error:\s*/, '') || 'Tool server error.');
+        if (!text.trim()) throw new Error('Respons server kosong.');
+        return text;
+      }
+
+      function renderMcpStatus() {
+        if (!els.mcpStatusBadge) return;
+        if (mcpConnected) {
+          els.mcpStatusBadge.className = 'text-[9px] px-1.5 py-0.5 rounded font-semibold uppercase bg-emerald-500/15 text-emerald-300';
+          els.mcpStatusBadge.textContent = 'Tersambung LIVE';
+        } else if (mcpToken) {
+          els.mcpStatusBadge.className = 'text-[9px] px-1.5 py-0.5 rounded font-semibold uppercase bg-cyan-500/15 text-cyan-300';
+          els.mcpStatusBadge.textContent = 'Token tersimpan';
+        } else {
+          els.mcpStatusBadge.className = 'text-[9px] px-1.5 py-0.5 rounded font-semibold uppercase bg-amber-500/15 text-amber-300';
+          els.mcpStatusBadge.textContent = 'Belum tersambung';
+        }
+      }
+
+      async function verifyMcpConnection(showResult) {
+        if (!mcpToken) { mcpConnected = false; renderMcpStatus(); return false; }
+        try {
+          await mcpRpc('ping', {});
+          mcpConnected = true;
+          renderMcpStatus(); renderAgents(); renderHeader(); lucide.createIcons();
+          if (showResult) showToast('NexusRoom tersambung ke server. Label DEMO hilang.', 'success');
+          return true;
+        } catch (err) {
+          mcpConnected = false;
+          renderMcpStatus(); renderAgents(); renderHeader(); lucide.createIcons();
+          if (showResult) showToast(`Gagal sambung: ${err.message}`, 'error');
+          return false;
+        }
+      }
+
+      // Live API Caller: server NexusRoom dulu, lalu API key langsung, lalu demo
       async function callAgentAPI(agent, systemPrompt, userPrompt) {
+        const serverAgent = AGENT_SERVER_MAP[String(agent.handle || '').toLowerCase()];
+        if (mcpToken && serverAgent) {
+          try {
+            const text = await mcpCallTool('ask_agent', { agent: serverAgent, prompt: userPrompt, context: systemPrompt });
+            if (!mcpConnected) { mcpConnected = true; renderMcpStatus(); renderAgents(); renderHeader(); lucide.createIcons(); }
+            return { text, mode: 'live' };
+          } catch (err) {
+            if (/401/.test(err.message)) { mcpConnected = false; renderMcpStatus(); renderAgents(); renderHeader(); lucide.createIcons(); }
+            return {
+              text: `Gagal konek ke **server NexusRoom**: ${err.message}\n\nCek token di **Pengaturan**. Balasan demo sengaja tidak dipakai agar tidak dikira jawaban asli.`,
+              mode: 'live',
+              error: true
+            };
+          }
+        }
         const key = (agent.apiKey || '').trim();
         if (!key) {
           return { text: await generateDemoResponse(agent, userPrompt), mode: 'demo' };
@@ -1182,6 +1287,49 @@
         return `${peerRef}sebagai **${agent.role}**, fokus saya di *"${topic}"* adalah memangkas kompleksitas:\n\n- Eliminasi fitur yang belum dipakai di versi awal (MVP).\n- Gunakan 1 API key gratis dulu untuk validasi alur, baru tambah model spesialis kalau traffic naik.\n\n*(Mode Demo — isi API Key di pengaturan ${agent.name} untuk mode Live)*`;
       }
 
+      // @all / multi-target mode Estafet -> 1 panggilan roundtable server
+      async function tryServerRoundtable(targets, room) {
+        if (!state.relayMode || targets.length < 2 || !mcpToken) return false;
+        const serverAgents = targets.map(a => AGENT_SERVER_MAP[String(a.handle || '').toLowerCase()]);
+        if (serverAgents.some(a => !a) || new Set(serverAgents).size !== serverAgents.length) return false;
+
+        els.typingBar.classList.remove('hidden');
+        els.typingText.textContent = `Roundtable server: ${targets.map(a => a.name).join(' -> ')} sedang diskusi estafet...`;
+        scrollToBottom();
+
+        const recent = room.messages.filter(m => m.senderType !== 'system').slice(-state.contextWindow);
+        const transcript = recent.map(m => `[${m.senderType === 'user' ? 'USER' : 'AGENT ' + m.senderName}]: ${m.text}`).join('\n\n');
+        const topic = `Room #${room.name}. Brief: ${room.brief || '-'}\n\nRiwayat terbaru:\n${transcript}\n\nTanggapi pesan USER terakhir sesuai spesialisasi masing-masing, saling melengkapi tanpa mengulang.`;
+
+        try {
+          const text = await mcpCallTool('multi_agent_roundtable', { topic, agents: serverAgents.slice(0, 4) });
+          if (!mcpConnected) { mcpConnected = true; renderMcpStatus(); renderAgents(); renderHeader(); }
+          const sections = text.split(/\n---\n/).map(x => x.trim()).filter(Boolean);
+          targets.slice(0, 4).forEach((agent, i) => {
+            let body = sections[i] || '';
+            const header = body.match(/^###\s+[^\n]*\(([^)]*)\)\s*\n?/);
+            const engine = header ? header[1] : '';
+            body = body.replace(/^###\s+[^\n]*\n?/, '').trim();
+            room.messages.push({
+              id: 'msg-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+              senderType: 'agent', agentId: agent.id, senderName: agent.name,
+              handle: agent.handle, role: agent.role, color: agent.color,
+              text: body ? (engine ? `*${engine}*\n\n${body}` : body) : 'Server tidak mengembalikan bagian untuk agent ini.',
+              mode: 'live', error: !body, timestamp: Date.now()
+            });
+          });
+        } catch (err) {
+          if (/401/.test(err.message)) { mcpConnected = false; renderMcpStatus(); renderAgents(); renderHeader(); }
+          room.messages.push({
+            id: 'msg-' + Date.now() + '-rt-err', senderType: 'system', senderName: 'NexusRoom',
+            text: `Roundtable server gagal: ${err.message} Cek token di **Pengaturan**.`,
+            timestamp: Date.now()
+          });
+        }
+        saveState(); renderMessages(); renderRooms(); lucide.createIcons();
+        return true;
+      }
+
       // Main Orchestrator: Send message & dispatch to agents
       async function dispatchToAgents(targets) {
         if (isGenerating || targets.length === 0) return;
@@ -1192,7 +1340,9 @@
         const room = getActiveRoom();
 
         try {
-          if (state.relayMode) {
+          if (await tryServerRoundtable(targets, room)) {
+            // selesai via multi_agent_roundtable server
+          } else if (state.relayMode) {
             // Sequential Relay Mode: Each agent reads the updated room including previous agent's reply!
             for (const agent of targets) {
               els.typingBar.classList.remove('hidden');
@@ -1610,16 +1760,41 @@
       });
 
       // Guide & Settings Modals
-      els.openFreeGuideBtn.addEventListener('click', () => {
-        openModal('guideModal');
-        closeSidebar();
-      });
-
-      els.openSettingsBtn.addEventListener('click', () => {
+      function openSettingsPanel() {
         els.contextWindowSlider.value = state.contextWindow;
         els.contextWindowVal.textContent = `${state.contextWindow} pesan`;
+        els.mcpTokenInput.value = mcpToken;
+        els.mcpTokenInput.type = 'password';
+        renderMcpStatus();
         openModal('settingsModal');
         closeSidebar();
+      }
+
+      els.openFreeGuideBtn.addEventListener('click', openSettingsPanel);
+      els.openSettingsBtn.addEventListener('click', openSettingsPanel);
+
+      els.connectMcpBtn.addEventListener('click', async () => {
+        mcpToken = els.mcpTokenInput.value.trim();
+        try {
+          if (mcpToken) localStorage.setItem(MCP_TOKEN_KEY, mcpToken);
+          else localStorage.removeItem(MCP_TOKEN_KEY);
+        } catch (e) { /* storage terbatas */ }
+        if (!mcpToken) { mcpConnected = false; renderMcpStatus(); renderAgents(); renderHeader(); lucide.createIcons(); showToast('Token kosong, room tetap Mode Demo.', 'info'); return; }
+        els.connectMcpBtn.disabled = true;
+        els.connectMcpBtn.textContent = 'Menyambungkan...';
+        const ok = await verifyMcpConnection(true);
+        els.connectMcpBtn.disabled = false;
+        els.connectMcpBtn.textContent = 'Sambungkan';
+        if (ok) closeModal('settingsModal');
+      });
+
+      els.disconnectMcpBtn.addEventListener('click', () => {
+        mcpToken = '';
+        mcpConnected = false;
+        els.mcpTokenInput.value = '';
+        try { localStorage.removeItem(MCP_TOKEN_KEY); } catch (e) { /* abaikan */ }
+        renderMcpStatus(); renderAgents(); renderHeader(); lucide.createIcons();
+        showToast('Token dihapus dari browser ini. Room kembali Mode Demo.', 'info');
       });
 
       els.contextWindowSlider.addEventListener('input', () => {
@@ -1700,6 +1875,8 @@
 
       // Initial render
       renderAll();
+      renderMcpStatus();
+      if (mcpToken) verifyMcpConnection(false);
     })();
   </script>
 </body>
