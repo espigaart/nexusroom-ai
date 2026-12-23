@@ -1,0 +1,1706 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NexusRoom — Multi-AI Agent Chat Room (Gratis &amp; Simple)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          },
+          colors: {
+            surface: {
+              950: '#090b10',
+              900: '#0f1219',
+              850: '#141923',
+              800: '#1a202e',
+              700: '#252d3f'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    html, body { height: 100%; margin: 0; padding: 0; background: #090b10; color: #e2e8f0; }
+    /* Custom thin scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #252d3f; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #36415a; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    /* Prose styles for chat markdown */
+    .md-body p { margin: 0.35rem 0; line-height: 1.55; }
+    .md-body p:first-child { margin-top: 0; }
+    .md-body p:last-child { margin-bottom: 0; }
+    .md-body ul, .md-body ol { margin: 0.4rem 0 0.4rem 1.25rem; }
+    .md-body ul { list-style-type: disc; }
+    .md-body ol { list-style-type: decimal; }
+    .md-body li { margin: 0.15rem 0; line-height: 1.5; }
+    .md-body code.inline-code {
+      background: rgba(148, 163, 184, 0.16);
+      color: #93c5fd;
+      padding: 0.1rem 0.35rem;
+      border-radius: 0.3rem;
+      font-size: 0.84em;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .md-body pre {
+      background: #090b10;
+      border: 1px solid #252d3f;
+      border-radius: 0.6rem;
+      padding: 0.75rem;
+      overflow-x: auto;
+      margin: 0.5rem 0;
+      position: relative;
+    }
+    .md-body pre code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem;
+      color: #e2e8f0;
+      line-height: 1.45;
+    }
+    .typing-dot {
+      animation: bounceDot 1.2s infinite ease-in-out both;
+    }
+    .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+    .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+    @keyframes bounceDot {
+      0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+      40% { transform: scale(1); opacity: 1; }
+    }
+  </style>
+</head>
+<body class="font-sans antialiased overflow-hidden bg-surface-950 text-slate-100">
+  <div id="app" class="flex h-full w-full relative overflow-hidden">
+
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebarBackdrop" class="fixed inset-0 bg-black/60 backdrop-blur-xs z-30 hidden lg:hidden"></div>
+
+    <!-- Left Sidebar: Rooms & AI Agents -->
+    <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-72 max-w-[85vw] bg-surface-900 border-r border-slate-800/80 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out">
+      <!-- Brand Header -->
+      <div class="h-14 px-4 border-b border-slate-800/80 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 via-violet-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-indigo-500/20 shrink-0">
+            <i data-lucide="network" class="w-4 h-4 text-white"></i>
+          </div>
+          <div class="truncate">
+            <h1 class="text-sm font-bold tracking-tight text-white leading-tight">NexusRoom</h1>
+            <p class="text-[11px] text-slate-400 leading-tight">Multi-AI Agent Hub</p>
+          </div>
+        </div>
+        <button id="closeSidebarBtn" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-surface-800" aria-label="Tutup menu">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Scrollable Sidebar Content -->
+      <div class="flex-1 overflow-y-auto p-3 space-y-5">
+        <!-- Rooms Section -->
+        <div>
+          <div class="flex items-center justify-between px-1.5 mb-2">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Rooms</span>
+            <button id="newRoomBtn" class="text-xs text-indigo-400 hover:text-indigo-300 flex items-center gap-1 font-medium px-1.5 py-0.5 rounded hover:bg-indigo-500/10 transition">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Baru
+            </button>
+          </div>
+          <div id="roomList" class="space-y-1"></div>
+        </div>
+
+        <!-- Agents Section -->
+        <div>
+          <div class="flex items-center justify-between px-1.5 mb-2">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">AI Agents di Room</span>
+            <button id="addAgentBtn" class="text-xs text-emerald-400 hover:text-emerald-300 flex items-center gap-1 font-medium px-1.5 py-0.5 rounded hover:bg-emerald-500/10 transition">
+              <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Tambah
+            </button>
+          </div>
+          <div id="agentList" class="space-y-1.5"></div>
+        </div>
+      </div>
+
+      <!-- Sidebar Footer Actions -->
+      <div class="p-3 border-t border-slate-800/80 space-y-2 shrink-0 bg-surface-900/90">
+        <button id="openFreeGuideBtn" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 text-indigo-300 text-xs font-medium transition">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+          Panduan API Gratis (Rp0)
+        </button>
+        <div class="flex items-center gap-2">
+          <button id="exportChatBtn" class="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface-800 hover:bg-surface-700 text-slate-300 text-xs transition" title="Export chat ke Markdown">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i> Export .md
+          </button>
+          <button id="openSettingsBtn" class="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface-800 hover:bg-surface-700 text-slate-300 text-xs transition" title="Pengaturan Room & Context">
+            <i data-lucide="sliders" class="w-3.5 h-3.5"></i> Pengaturan
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Chat Area -->
+    <main class="flex-1 flex flex-col min-w-0 h-full bg-surface-950">
+      <!-- Top Bar -->
+      <header class="h-14 px-3 sm:px-5 border-b border-slate-800/80 bg-surface-900/70 backdrop-blur-md flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <button id="openSidebarBtn" class="lg:hidden p-2 -ml-1 rounded-lg text-slate-300 hover:text-white hover:bg-surface-800 shrink-0" aria-label="Buka menu">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="text-slate-500 font-semibold text-sm">#</span>
+              <h2 id="activeRoomTitle" class="text-sm sm:text-base font-semibold text-white truncate">general-lab</h2>
+              <span id="liveCountBadge" class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/25 shrink-0">
+                Mode Demo
+              </span>
+            </div>
+            <p id="activeRoomBriefPreview" class="text-[11px] text-slate-400 truncate max-w-[200px] sm:max-w-md">Semua agent berbagi konteks room ini.</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <!-- Mode Switcher: Paralel vs Estafet -->
+          <button id="toggleRelayBtn" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition bg-surface-800 border-slate-700 text-slate-300 hover:bg-surface-700" title="Estafet: Agent saling membaca jawaban agent sebelumnya secara berurutan">
+            <i data-lucide="git-branch" class="w-3.5 h-3.5"></i>
+            <span id="relayModeLabel" class="hidden xs:inline sm:inline">Paralel</span>
+          </button>
+
+          <!-- Trigger 1 more agent-to-agent round -->
+          <button id="continueRoundBtn" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-violet-500/15 hover:bg-violet-500/25 text-violet-300 border border-violet-500/30 transition" title="Suruh para agent saling menanggapi 1 ronde">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">Diskusi Lanjut</span>
+          </button>
+
+          <!-- Edit Room Brief -->
+          <button id="editBriefBtn" class="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-surface-800 transition" title="Edit Brief / Konteks Room">
+            <i data-lucide="file-text" class="w-4 h-4"></i>
+          </button>
+
+          <!-- Clear Chat -->
+          <button id="clearChatBtn" class="p-2 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition" title="Bersihkan chat room ini">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Chat Messages Stream -->
+      <div id="chatMessages" class="flex-1 overflow-y-auto px-3 sm:px-6 py-4 space-y-4 scroll-smooth"></div>
+
+      <!-- Typing Indicator Bar -->
+      <div id="typingBar" class="hidden px-4 sm:px-6 py-2 bg-surface-900/60 border-t border-slate-800/60 flex items-center gap-2 text-xs text-slate-300 shrink-0">
+        <div class="flex items-center gap-1">
+          <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 typing-dot"></span>
+          <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 typing-dot"></span>
+          <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 typing-dot"></span>
+        </div>
+        <span id="typingText">Agent sedang berpikir...</span>
+      </div>
+
+      <!-- Composer Area -->
+      <div class="border-t border-slate-800/80 bg-surface-900/90 px-3 sm:px-5 pt-2.5 pb-3 shrink-0">
+        <!-- Quick Mention & Command Chips -->
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-2">
+          <div id="mentionChips" class="flex items-center gap-1.5 shrink-0"></div>
+          <span class="text-slate-700 text-xs select-none">|</span>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button data-cmd="/brainstorm " class="cmd-chip px-2 py-1 rounded-md text-[11px] font-medium bg-surface-800 hover:bg-surface-700 text-slate-300 border border-slate-700/70 transition">/brainstorm</button>
+            <button data-cmd="/debat " class="cmd-chip px-2 py-1 rounded-md text-[11px] font-medium bg-surface-800 hover:bg-surface-700 text-slate-300 border border-slate-700/70 transition">/debat</button>
+            <button data-cmd="/review " class="cmd-chip px-2 py-1 rounded-md text-[11px] font-medium bg-surface-800 hover:bg-surface-700 text-slate-300 border border-slate-700/70 transition">/review</button>
+            <button data-cmd="/rangkum" class="cmd-chip px-2 py-1 rounded-md text-[11px] font-medium bg-surface-800 hover:bg-surface-700 text-slate-300 border border-slate-700/70 transition">/rangkum</button>
+          </div>
+        </div>
+
+        <!-- Input Box -->
+        <form id="chatForm" class="flex items-end gap-2 bg-surface-850 border border-slate-700/80 focus-within:border-indigo-500/80 rounded-xl p-2 transition shadow-inner">
+          <textarea
+            id="chatInput"
+            rows="1"
+            placeholder="Perintah ke @all, @gemini, @claude, @muse... (Enter kirim, Shift+Enter baris baru)"
+            class="flex-1 bg-transparent text-sm text-white placeholder-slate-500 resize-none focus:outline-none px-1.5 py-1 max-h-32 leading-relaxed"
+          ></textarea>
+          <button
+            id="sendBtn"
+            type="submit"
+            class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold flex items-center gap-1.5 transition shrink-0"
+          >
+            <span>Kirim</span>
+            <i data-lucide="send" class="w-3.5 h-3.5"></i>
+          </button>
+        </form>
+        <div class="mt-1.5 flex items-center justify-between text-[11px] text-slate-500 px-1">
+          <span id="targetHint">Tanpa @mention = kirim ke semua agent aktif</span>
+          <span id="modeHint">Mode: Paralel</span>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- MODAL: Add / Edit Agent -->
+  <div id="agentModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-xs">
+    <div class="bg-surface-900 border border-slate-700/80 rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between">
+        <h3 id="agentModalTitle" class="text-sm font-bold text-white">Konfigurasi AI Agent</h3>
+        <button data-close-modal="agentModal" class="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-surface-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="agentForm" class="p-5 overflow-y-auto space-y-3.5 text-sm">
+        <input type="hidden" id="agentIdInput" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Nama Agent</label>
+            <input id="agentNameInput" type="text" required placeholder="cth: Muse" class="w-full px-3 py-2 rounded-lg bg-surface-850 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Handle (@mention)</label>
+            <input id="agentHandleInput" type="text" required placeholder="cth: muse" class="w-full px-3 py-2 rounded-lg bg-surface-850 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Role / Spesialisasi</label>
+            <input id="agentRoleInput" type="text" required placeholder="cth: Kreatif & Copywriting" class="w-full px-3 py-2 rounded-lg bg-surface-850 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Warna Identitas</label>
+            <select id="agentColorInput" class="w-full px-3 py-2 rounded-lg bg-surface-850 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500">
+              <option value="blue">Biru (Gemini)</option>
+              <option value="amber">Amber / Oranye (Claude)</option>
+              <option value="fuchsia">Fuchsia / Pink (Muse)</option>
+              <option value="emerald">Emerald / Hijau (DeepSeek)</option>
+              <option value="cyan">Cyan (Groq / Llama)</option>
+              <option value="rose">Rose / Merah (Custom)</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Provider API</label>
+          <select id="agentProviderInput" class="w-full px-3 py-2 rounded-lg bg-surface-850 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500">
+            <option value="gemini">Google Gemini API (Gratis via AI Studio)</option>
+            <option value="openrouter">OpenRouter (Ada model :free, Claude, GPT, Muse)</option>
+            <option value="groq">Groq Cloud (Super cepat &amp; gratis — Llama/DeepSeek)</option>
+            <option value="anthropic">Anthropic Claude Direct API</option>
+            <option value="openai_compat">Custom OpenAI-Compatible Endpoint (HTTPS)</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Model ID</label>
+            <input id="agentModelInput" type="text" required placeholder="cth: gemini-2.5-flash" class="w-full px-3 py-2 rounded-lg bg-surface-850 border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-indigo-500" />
+          </div>
+          <div id="customEndpointWrap" class="hidden">
+            <label class="block text-xs font-medium text-slate-300 mb-1">Endpoint URL (HTTPS)</label>
+            <input id="agentEndpointInput" type="url" placeholder="https://api.example.com/v1/chat/completions" class="w-full px-3 py-2 rounded-lg bg-surface-850 border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-indigo-500" />
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="text-xs font-medium text-slate-300">API Key <span class="text-slate-500 font-normal">(kosongkan untuk Mode Demo)</span></label>
+            <button type="button" id="toggleKeyVisBtn" class="text-[11px] text-indigo-400 hover:text-indigo-300">Tampilkan</button>
+          </div>
+          <input id="agentApiKeyInput" type="password" autocomplete="off" placeholder="Tempel API key di sini (disimpan lokal di browser)" class="w-full px-3 py-2 rounded-lg bg-surface-850 border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-indigo-500" />
+          <p class="text-[11px] text-slate-500 mt-1">Key hanya tersimpan di browser lu (localStorage), tidak dikirim ke server lain selain provider resmi.</p>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">System Prompt (Kepribadian &amp; Tugas Agent)</label>
+          <textarea id="agentSystemPromptInput" rows="3" required class="w-full px-3 py-2 rounded-lg bg-surface-850 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500 leading-relaxed"></textarea>
+        </div>
+
+        <div class="flex items-center justify-between pt-2 border-t border-slate-800 gap-2">
+          <button type="button" id="deleteAgentBtn" class="hidden px-3 py-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-xs font-medium transition">
+            Hapus Agent
+          </button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" data-close-modal="agentModal" class="px-3.5 py-2 rounded-lg bg-surface-800 hover:bg-surface-700 text-slate-300 text-xs font-medium transition">Batal</button>
+            <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition">Simpan Agent</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: New Room -->
+  <div id="roomModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-xs">
+    <div class="bg-surface-900 border border-slate-700/80 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between">
+        <h3 id="roomModalTitle" class="text-sm font-bold text-white">Buat Room Baru</h3>
+        <button data-close-modal="roomModal" class="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-surface-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="roomForm" class="p-5 space-y-3.5">
+        <input type="hidden" id="roomEditIdInput" />
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Nama Room</label>
+          <input id="roomNameInput" type="text" required placeholder="cth: launch-produk" class="w-full px-3 py-2 rounded-lg bg-surface-850 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Room Brief / Konteks Bersama</label>
+          <textarea id="roomBriefInput" rows="3" placeholder="Jelaskan proyek atau aturan main yang harus diketahui semua AI agent di room ini..." class="w-full px-3 py-2 rounded-lg bg-surface-850 border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-500 leading-relaxed"></textarea>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+          <button type="button" data-close-modal="roomModal" class="px-3.5 py-2 rounded-lg bg-surface-800 hover:bg-surface-700 text-slate-300 text-xs font-medium transition">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition">Simpan Room</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Free API Guide -->
+  <div id="guideModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-xs">
+    <div class="bg-surface-900 border border-slate-700/80 rounded-2xl w-full max-w-lg max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="sparkles" class="w-4 h-4 text-indigo-400"></i>
+          <h3 class="text-sm font-bold text-white">Cara Konek Gratis (Rp0) &amp; Deploy</h3>
+        </div>
+        <button data-close-modal="guideModal" class="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-surface-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-4 text-xs text-slate-300 leading-relaxed">
+        <div class="p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/25">
+          <p class="font-semibold text-indigo-300 mb-1">1. Google Gemini (Gratis — Kuota Besar)</p>
+          <p>Ambil API key gratis di <span class="font-mono text-white">aistudio.google.com/apikey</span>. Pilih provider <b>Google Gemini</b> dengan model <span class="font-mono text-indigo-200">gemini-2.5-flash</span>. Satu key ini juga bisa dipakai untuk agent Muse atau role lain dengan system prompt berbeda!</p>
+        </div>
+        <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25">
+          <p class="font-semibold text-emerald-300 mb-1">2. Groq Cloud (Gratis &amp; Super Cepat)</p>
+          <p>Ambil API key gratis di <span class="font-mono text-white">console.groq.com</span>. Cocok buat model <span class="font-mono text-emerald-200">llama-3.3-70b-versatile</span> atau DeepSeek — responsnya hitungan milidetik.</p>
+        </div>
+        <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25">
+          <p class="font-semibold text-amber-300 mb-1">3. OpenRouter (1 Key untuk Claude, GPT, Muse, &amp; Model :free)</p>
+          <p>Daftar gratis di <span class="font-mono text-white">openrouter.ai</span>. Bisa pakai model gratis berakhiran <span class="font-mono text-amber-200">:free</span> (misal <span class="font-mono text-amber-200">deepseek/deepseek-r1:free</span>) atau konek ke <span class="font-mono text-amber-200">anthropic/claude-sonnet-4</span> &amp; model kreatif lainnya.</p>
+        </div>
+        <div class="p-3 rounded-xl bg-surface-850 border border-slate-700/80">
+          <p class="font-semibold text-white mb-1">Tips Hosting Gratis Sendiri</p>
+          <p>File ini 100% single-file HTML tanpa backend. Cukup simpan sebagai <span class="font-mono text-cyan-300">index.html</span> lalu upload ke GitHub Pages atau Vercel — langsung bisa dibuka dari HP (iPhone/Android) maupun laptop kapan aja!</p>
+        </div>
+      </div>
+      <div class="px-5 py-3 border-t border-slate-800 flex justify-end">
+        <button data-close-modal="guideModal" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition">Sip, Paham!</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Settings -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-xs">
+    <div class="bg-surface-900 border border-slate-700/80 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-white">Pengaturan Room &amp; Memori</h3>
+        <button data-close-modal="settingsModal" class="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-surface-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 text-xs">
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="font-medium text-slate-300">Shared Memory (Jumlah pesan terbaca agent)</label>
+            <span id="contextWindowVal" class="font-mono text-indigo-400 font-semibold">12 pesan</span>
+          </div>
+          <input id="contextWindowSlider" type="range" min="4" max="30" step="2" value="12" class="w-full accent-indigo-500" />
+          <p class="text-[11px] text-slate-500 mt-1">Semakin besar, semakin panjang ingatan lintas-agent (tapi lebih hemat token kalau 10–14 pesan).</p>
+        </div>
+        <div class="pt-3 border-t border-slate-800 flex flex-col gap-2">
+          <button id="exportConfigBtn" class="w-full px-3 py-2 rounded-lg bg-surface-800 hover:bg-surface-700 text-slate-200 font-medium flex items-center justify-center gap-2 transition">
+            <i data-lucide="file-json" class="w-3.5 h-3.5"></i> Backup Konfigurasi Agents &amp; Rooms (.json)
+          </button>
+          <button id="resetDefaultBtn" class="w-full px-3 py-2 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/25 font-medium flex items-center justify-center gap-2 transition">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reset ke Pengaturan Awal
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Confirmation (No native confirm()) -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/70 backdrop-blur-xs">
+    <div class="bg-surface-900 border border-slate-700/80 rounded-2xl w-full max-w-sm p-5 shadow-2xl space-y-4">
+      <h3 id="confirmTitle" class="text-sm font-bold text-white">Konfirmasi</h3>
+      <p id="confirmMessage" class="text-xs text-slate-300 leading-relaxed"></p>
+      <div class="flex items-center justify-end gap-2">
+        <button id="confirmCancelBtn" class="px-3.5 py-2 rounded-lg bg-surface-800 hover:bg-surface-700 text-slate-300 text-xs font-medium transition">Batal</button>
+        <button id="confirmOkBtn" class="px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold transition">Ya, Lanjut</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'nexusroom_multi_ai_v1';
+
+      const COLOR_MAP = {
+        blue:    { bg: 'bg-blue-500/15',    border: 'border-blue-500/30',    text: 'text-blue-300',    dot: 'bg-blue-400',    avatar: 'from-blue-500 to-indigo-600' },
+        amber:   { bg: 'bg-amber-500/15',   border: 'border-amber-500/30',   text: 'text-amber-300',   dot: 'bg-amber-400',   avatar: 'from-amber-500 to-orange-600' },
+        fuchsia: { bg: 'bg-fuchsia-500/15', border: 'border-fuchsia-500/30', text: 'text-fuchsia-300', dot: 'bg-fuchsia-400', avatar: 'from-fuchsia-500 to-pink-600' },
+        emerald: { bg: 'bg-emerald-500/15', border: 'border-emerald-500/30', text: 'text-emerald-300', dot: 'bg-emerald-400', avatar: 'from-emerald-500 to-teal-600' },
+        cyan:    { bg: 'bg-cyan-500/15',    border: 'border-cyan-500/30',    text: 'text-cyan-300',    dot: 'bg-cyan-400',    avatar: 'from-cyan-500 to-sky-600' },
+        rose:    { bg: 'bg-rose-500/15',    border: 'border-rose-500/30',    text: 'text-rose-300',    dot: 'bg-rose-400',    avatar: 'from-rose-500 to-red-600' }
+      };
+
+      const PROVIDER_DEFAULTS = {
+        gemini:        { model: 'gemini-2.5-flash', endpoint: '' },
+        openrouter:    { model: 'anthropic/claude-sonnet-4', endpoint: '' },
+        groq:          { model: 'llama-3.3-70b-versatile', endpoint: '' },
+        anthropic:     { model: 'claude-sonnet-4-20250514', endpoint: '' },
+        openai_compat: { model: 'gpt-4o-mini', endpoint: 'https://api.openai.com/v1/chat/completions' }
+      };
+
+      function getDefaultState() {
+        return {
+          relayMode: true,
+          contextWindow: 12,
+          activeRoomId: 'room-general',
+          agents: [
+            {
+              id: 'agent-gemini',
+              name: 'Gemini',
+              handle: 'gemini',
+              role: 'Arsitek & Riset Cepat',
+              provider: 'gemini',
+              model: 'gemini-2.5-flash',
+              endpoint: '',
+              apiKey: '',
+              color: 'blue',
+              active: true,
+              systemPrompt: 'Kamu adalah Gemini, AI Arsitek & Strategist di ruang diskusi multi-agent. Jawab ringkas, terstruktur, praktis, dalam bahasa Indonesia santai-profesional. Selalu bangun atau tanggapi poin dari agent lain jika relevan.'
+            },
+            {
+              id: 'agent-claude',
+              name: 'Claude',
+              handle: 'claude',
+              role: 'Coding & Analisa Tajam',
+              provider: 'openrouter',
+              model: 'anthropic/claude-sonnet-4',
+              endpoint: '',
+              apiKey: '',
+              color: 'amber',
+              active: true,
+              systemPrompt: 'Kamu adalah Claude, Senior Engineer & Reviewer di ruang diskusi multi-agent. Fokus pada arsitektur bersih, edge-case, keamanan, dan solusi kode yang langsung jalan. Jawab padat dalam bahasa Indonesia.'
+            },
+            {
+              id: 'agent-muse',
+              name: 'Muse',
+              handle: 'muse',
+              role: 'Kreatif, Ide & Copywriting',
+              provider: 'openrouter',
+              model: 'deepseek/deepseek-chat-v3-0324:free',
+              endpoint: '',
+              apiKey: '',
+              color: 'fuchsia',
+              active: true,
+              systemPrompt: 'Kamu adalah Muse, Creative Director & Copywriter di ruang diskusi multi-agent. Fokus pada angle unik, hook viral, UX yang memikat, dan copywriting tajam dalam bahasa Indonesia.'
+            },
+            {
+              id: 'agent-deepseek',
+              name: 'DeepSeek',
+              handle: 'deepseek',
+              role: 'Logika & Optimasi Biaya',
+              provider: 'groq',
+              model: 'llama-3.3-70b-versatile',
+              endpoint: '',
+              apiKey: '',
+              color: 'emerald',
+              active: false,
+              systemPrompt: 'Kamu adalah DeepSeek, Optimizer & Devil\'s Advocate di ruang diskusi multi-agent. Cari celah efisiensi, pangkas biaya ke Rp0, dan sederhanakan solusi agar cepat dieksekusi.'
+            }
+          ],
+          rooms: [
+            {
+              id: 'room-general',
+              name: 'general-lab',
+              brief: 'Ruang kolaborasi utama. Semua AI agent membaca pesan satu sama lain agar ide, kode, dan strategi langsung sinkron.',
+              messages: [
+                {
+                  id: 'msg-welcome',
+                  senderType: 'system',
+                  senderName: 'NexusRoom',
+                  text: 'Selamat datang di **NexusRoom**! Ketik `@all` (atau langsung ketik pesan) untuk memerintah semua agent aktif sekaligus, atau panggil spesifik seperti `@gemini`, `@claude`, `@muse`. Klik nama agent di sidebar untuk memasukkan API Key gratis (Gemini AI Studio / Groq / OpenRouter) — tanpa key, semua agent tetap bisa langsung dicoba dalam **Mode Demo**.',
+                  timestamp: Date.now()
+                }
+              ]
+            },
+            {
+              id: 'room-coding',
+              name: 'coding-squad',
+              brief: 'Fokus membangun web app & automation dengan stack ringan, gratis (Vercel/GitHub Pages), dan mobile-first.',
+              messages: [
+                {
+                  id: 'msg-coding-init',
+                  senderType: 'system',
+                  senderName: 'NexusRoom',
+                  text: 'Room `#coding-squad` siap dipakai. Aktifkan mode **Estafet** di kanan atas agar `@gemini` merancang arsitektur, lalu `@claude` otomatis mereview & menulis kodenya.',
+                  timestamp: Date.now()
+                }
+              ]
+            },
+            {
+              id: 'room-konten',
+              name: 'konten-kreatif',
+              brief: 'Brainstorming hook konten pendek, script storytelling, dan angle marketing produk digital.',
+              messages: [
+                {
+                  id: 'msg-konten-init',
+                  senderType: 'system',
+                  senderName: 'NexusRoom',
+                  text: 'Room `#konten-kreatif` siap! Coba ketik `/brainstorm ide konten AI 30 detik` untuk memicu kolaborasi `@muse` dan `@gemini`.',
+                  timestamp: Date.now()
+                }
+              ]
+            }
+          ]
+        };
+      }
+
+      let state = loadState();
+      let isGenerating = false;
+      let confirmCallback = null;
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.rooms) && Array.isArray(parsed.agents) && parsed.rooms.length > 0) {
+              return parsed;
+            }
+          }
+        } catch (e) {
+          // ignore storage errors in restricted contexts
+        }
+        return getDefaultState();
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          // ignore storage quota / sandbox restrictions
+        }
+      }
+
+      function getActiveRoom() {
+        return state.rooms.find(r => r.id === state.activeRoomId) || state.rooms[0];
+      }
+
+      // DOM refs
+      const els = {
+        sidebar: document.getElementById('sidebar'),
+        sidebarBackdrop: document.getElementById('sidebarBackdrop'),
+        openSidebarBtn: document.getElementById('openSidebarBtn'),
+        closeSidebarBtn: document.getElementById('closeSidebarBtn'),
+        roomList: document.getElementById('roomList'),
+        agentList: document.getElementById('agentList'),
+        activeRoomTitle: document.getElementById('activeRoomTitle'),
+        activeRoomBriefPreview: document.getElementById('activeRoomBriefPreview'),
+        liveCountBadge: document.getElementById('liveCountBadge'),
+        chatMessages: document.getElementById('chatMessages'),
+        typingBar: document.getElementById('typingBar'),
+        typingText: document.getElementById('typingText'),
+        mentionChips: document.getElementById('mentionChips'),
+        chatForm: document.getElementById('chatForm'),
+        chatInput: document.getElementById('chatInput'),
+        sendBtn: document.getElementById('sendBtn'),
+        toggleRelayBtn: document.getElementById('toggleRelayBtn'),
+        relayModeLabel: document.getElementById('relayModeLabel'),
+        modeHint: document.getElementById('modeHint'),
+        targetHint: document.getElementById('targetHint'),
+        continueRoundBtn: document.getElementById('continueRoundBtn'),
+        editBriefBtn: document.getElementById('editBriefBtn'),
+        clearChatBtn: document.getElementById('clearChatBtn'),
+        newRoomBtn: document.getElementById('newRoomBtn'),
+        addAgentBtn: document.getElementById('addAgentBtn'),
+        openFreeGuideBtn: document.getElementById('openFreeGuideBtn'),
+        exportChatBtn: document.getElementById('exportChatBtn'),
+        openSettingsBtn: document.getElementById('openSettingsBtn'),
+        // Agent Modal
+        agentModal: document.getElementById('agentModal'),
+        agentModalTitle: document.getElementById('agentModalTitle'),
+        agentForm: document.getElementById('agentForm'),
+        agentIdInput: document.getElementById('agentIdInput'),
+        agentNameInput: document.getElementById('agentNameInput'),
+        agentHandleInput: document.getElementById('agentHandleInput'),
+        agentRoleInput: document.getElementById('agentRoleInput'),
+        agentColorInput: document.getElementById('agentColorInput'),
+        agentProviderInput: document.getElementById('agentProviderInput'),
+        agentModelInput: document.getElementById('agentModelInput'),
+        customEndpointWrap: document.getElementById('customEndpointWrap'),
+        agentEndpointInput: document.getElementById('agentEndpointInput'),
+        agentApiKeyInput: document.getElementById('agentApiKeyInput'),
+        toggleKeyVisBtn: document.getElementById('toggleKeyVisBtn'),
+        agentSystemPromptInput: document.getElementById('agentSystemPromptInput'),
+        deleteAgentBtn: document.getElementById('deleteAgentBtn'),
+        // Room Modal
+        roomModal: document.getElementById('roomModal'),
+        roomModalTitle: document.getElementById('roomModalTitle'),
+        roomForm: document.getElementById('roomForm'),
+        roomEditIdInput: document.getElementById('roomEditIdInput'),
+        roomNameInput: document.getElementById('roomNameInput'),
+        roomBriefInput: document.getElementById('roomBriefInput'),
+        // Settings & Guide & Confirm
+        guideModal: document.getElementById('guideModal'),
+        settingsModal: document.getElementById('settingsModal'),
+        contextWindowSlider: document.getElementById('contextWindowSlider'),
+        contextWindowVal: document.getElementById('contextWindowVal'),
+        exportConfigBtn: document.getElementById('exportConfigBtn'),
+        resetDefaultBtn: document.getElementById('resetDefaultBtn'),
+        confirmModal: document.getElementById('confirmModal'),
+        confirmTitle: document.getElementById('confirmTitle'),
+        confirmMessage: document.getElementById('confirmMessage'),
+        confirmCancelBtn: document.getElementById('confirmCancelBtn'),
+        confirmOkBtn: document.getElementById('confirmOkBtn'),
+        toastContainer: document.getElementById('toastContainer')
+      };
+
+      // Utilities
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function formatTime(ts) {
+        const d = new Date(ts);
+        return d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+      }
+
+      function showToast(message, type = 'info') {
+        const colors = {
+          info: 'bg-surface-800 border-slate-700 text-slate-100',
+          success: 'bg-emerald-950/90 border-emerald-500/40 text-emerald-200',
+          error: 'bg-rose-950/90 border-rose-500/40 text-rose-200'
+        };
+        const toast = document.createElement('div');
+        toast.className = `pointer-events-auto px-3.5 py-2.5 rounded-xl border text-xs font-medium shadow-xl transition-all duration-200 ${colors[type] || colors.info}`;
+        toast.textContent = message;
+        els.toastContainer.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(6px)';
+          setTimeout(() => toast.remove(), 220);
+        }, 2800);
+      }
+
+      function copyText(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => {
+            showToast('Berhasil disalin ke clipboard', 'success');
+          }).catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('Berhasil disalin ke clipboard', 'success');
+        } catch (e) {
+          showToast('Gagal menyalin teks', 'error');
+        }
+        document.body.removeChild(ta);
+      }
+
+      function renderMarkdown(rawText) {
+        const codeBlocks = [];
+        let text = String(rawText || '');
+
+        // Extract fenced code blocks first
+        text = text.replace(/```(\w*)\n?([\s\S]*?)```/g, (_, lang, code) => {
+          const idx = codeBlocks.length;
+          const cleanCode = code.replace(/\n$/, '');
+          codeBlocks.push({ lang: lang || 'code', code: cleanCode });
+          return `%%CODEBLOCK_${idx}%%`;
+        });
+
+        text = escapeHtml(text);
+
+        // Inline code
+        text = text.replace(/`([^`]+)`/g, '<code class="inline-code">$1</code>');
+        // Bold & italic
+        text = text.replace(/\*\*([^*]+)\*\*/g, '<strong class="font-semibold text-white">$1</strong>');
+        text = text.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+        // Highlight @mentions
+        text = text.replace(/(^|\s)(@[a-zA-Z0-9_-]+)/g, '$1<span class="px-1 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-medium">$2</span>');
+
+        // Process lines into paragraphs and lists
+        const lines = text.split('\n');
+        let html = '';
+        let inUl = false;
+        let inOl = false;
+
+        function closeLists() {
+          if (inUl) { html += '</ul>'; inUl = false; }
+          if (inOl) { html += '</ol>'; inOl = false; }
+        }
+
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i].trim();
+          if (!line) {
+            closeLists();
+            continue;
+          }
+          if (/^%%CODEBLOCK_\d+%%$/.test(line)) {
+            closeLists();
+            html += line;
+            continue;
+          }
+          const ulMatch = line.match(/^[-*•]\s+(.*)/);
+          const olMatch = line.match(/^\d+\.\s+(.*)/);
+          if (ulMatch) {
+            if (inOl) { html += '</ol>'; inOl = false; }
+            if (!inUl) { html += '<ul>'; inUl = true; }
+            html += `<li>${ulMatch[1]}</li>`;
+          } else if (olMatch) {
+            if (inUl) { html += '</ul>'; inUl = false; }
+            if (!inOl) { html += '<ol>'; inOl = true; }
+            html += `<li>${olMatch[1]}</li>`;
+          } else {
+            closeLists();
+            html += `<p>${line}</p>`;
+          }
+        }
+        closeLists();
+
+        // Restore code blocks
+        html = html.replace(/%%CODEBLOCK_(\d+)%%/g, (_, idxStr) => {
+          const block = codeBlocks[Number(idxStr)];
+          if (!block) return '';
+          const encoded = encodeURIComponent(block.code);
+          return `<pre><div class="flex items-center justify-between text-[10px] text-slate-400 mb-1.5 pb-1 border-b border-slate-800"><span class="uppercase font-mono">${escapeHtml(block.lang)}</span><button type="button" data-copy-code="${encoded}" class="copy-code-btn px-1.5 py-0.5 rounded bg-surface-800 hover:bg-surface-700 text-slate-300 transition">Salin</button></div><code>${escapeHtml(block.code)}</code></pre>`;
+        });
+
+        return html;
+      }
+
+      // Modal helpers
+      function openModal(id) {
+        const m = document.getElementById(id);
+        if (!m) return;
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      }
+
+      function closeModal(id) {
+        const m = document.getElementById(id);
+        if (!m) return;
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      }
+
+      function showConfirm(title, message, onOk) {
+        els.confirmTitle.textContent = title;
+        els.confirmMessage.textContent = message;
+        confirmCallback = onOk;
+        openModal('confirmModal');
+      }
+
+      // Mobile Sidebar toggle
+      function openSidebar() {
+        els.sidebar.classList.remove('-translate-x-full');
+        els.sidebarBackdrop.classList.remove('hidden');
+      }
+
+      function closeSidebar() {
+        els.sidebar.classList.add('-translate-x-full');
+        els.sidebarBackdrop.classList.add('hidden');
+      }
+
+      // Render Functions
+      function renderAll() {
+        renderRooms();
+        renderAgents();
+        renderHeader();
+        renderMentionChips();
+        renderMessages();
+        lucide.createIcons();
+      }
+
+      function renderRooms() {
+        els.roomList.innerHTML = state.rooms.map(room => {
+          const isActive = room.id === state.activeRoomId;
+          const msgCount = room.messages.filter(m => m.senderType !== 'system').length;
+          return `
+            <button data-room-id="${escapeHtml(room.id)}" class="room-item w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs transition ${isActive ? 'bg-indigo-500/15 text-white font-semibold border border-indigo-500/30' : 'text-slate-400 hover:text-slate-200 hover:bg-surface-800 border border-transparent'}">
+              <span class="flex items-center gap-2 truncate">
+                <span class="${isActive ? 'text-indigo-400' : 'text-slate-500'}">#</span>
+                <span class="truncate">${escapeHtml(room.name)}</span>
+              </span>
+              ${msgCount > 0 ? `<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-surface-800 text-slate-400">${msgCount}</span>` : ''}
+            </button>
+          `;
+        }).join('');
+      }
+
+      function renderAgents() {
+        els.agentList.innerHTML = state.agents.map(agent => {
+          const c = COLOR_MAP[agent.color] || COLOR_MAP.blue;
+          const isLive = Boolean(agent.apiKey && agent.apiKey.trim());
+          return `
+            <div class="group flex items-center gap-2 p-2 rounded-xl border transition ${agent.active ? 'bg-surface-850 border-slate-700/80' : 'bg-surface-900/50 border-slate-800/60 opacity-60'}">
+              <button data-toggle-agent="${escapeHtml(agent.id)}" class="w-8 h-8 rounded-lg bg-gradient-to-br ${c.avatar} flex items-center justify-center text-white font-bold text-xs shrink-0 relative shadow-sm" title="${agent.active ? 'Nonaktifkan dari room' : 'Aktifkan di room'}">
+                ${escapeHtml(agent.name.slice(0, 2).toUpperCase())}
+                <span class="w-2.5 h-2.5 rounded-full border-2 border-surface-900 absolute -bottom-0.5 -right-0.5 ${agent.active ? (isLive ? 'bg-emerald-400' : 'bg-amber-400') : 'bg-slate-500'}"></span>
+              </button>
+              <div data-edit-agent="${escapeHtml(agent.id)}" class="flex-1 min-w-0 cursor-pointer">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-xs font-semibold text-white truncate">${escapeHtml(agent.name)}</span>
+                  <span class="text-[9px] px-1.5 py-0.5 rounded font-semibold uppercase ${isLive ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300'}">${isLive ? 'LIVE' : 'DEMO'}</span>
+                </div>
+                <p class="text-[11px] text-slate-400 truncate">@${escapeHtml(agent.handle)} · ${escapeHtml(agent.role)}</p>
+              </div>
+              <button data-edit-agent="${escapeHtml(agent.id)}" class="p-1.5 rounded-lg text-slate-500 hover:text-white hover:bg-surface-700 transition shrink-0" title="Edit Agent & API Key">
+                <i data-lucide="settings-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderHeader() {
+        const room = getActiveRoom();
+        els.activeRoomTitle.textContent = room.name;
+        els.activeRoomBriefPreview.textContent = room.brief || 'Semua agent berbagi konteks room ini.';
+
+        const activeAgents = state.agents.filter(a => a.active);
+        const liveAgents = activeAgents.filter(a => a.apiKey && a.apiKey.trim());
+        if (liveAgents.length === activeAgents.length && activeAgents.length > 0) {
+          els.liveCountBadge.className = 'hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 shrink-0';
+          els.liveCountBadge.textContent = `${liveAgents.length} Live API`;
+        } else if (liveAgents.length > 0) {
+          els.liveCountBadge.className = 'hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-cyan-500/15 text-cyan-300 border border-cyan-500/25 shrink-0';
+          els.liveCountBadge.textContent = `${liveAgents.length} Live · ${activeAgents.length - liveAgents.length} Demo`;
+        } else {
+          els.liveCountBadge.className = 'hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/25 shrink-0';
+          els.liveCountBadge.textContent = `Mode Demo (${activeAgents.length} Agent)`;
+        }
+
+        if (state.relayMode) {
+          els.toggleRelayBtn.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition bg-emerald-500/15 border-emerald-500/35 text-emerald-300 hover:bg-emerald-500/25';
+          els.relayModeLabel.textContent = 'Estafet ON';
+          els.modeHint.textContent = 'Mode: Estafet (saling menyambung)';
+        } else {
+          els.toggleRelayBtn.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition bg-surface-800 border-slate-700 text-slate-300 hover:bg-surface-700';
+          els.relayModeLabel.textContent = 'Paralel';
+          els.modeHint.textContent = 'Mode: Paralel (serentak)';
+        }
+      }
+
+      function renderMentionChips() {
+        const activeAgents = state.agents.filter(a => a.active);
+        let html = `<button data-mention="@all " class="mention-chip px-2.5 py-1 rounded-md text-[11px] font-semibold bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/30 transition">@all (${activeAgents.length})</button>`;
+        html += activeAgents.map(a => {
+          const c = COLOR_MAP[a.color] || COLOR_MAP.blue;
+          return `<button data-mention="@${escapeHtml(a.handle)} " class="mention-chip px-2 py-1 rounded-md text-[11px] font-medium ${c.bg} ${c.text} border ${c.border} hover:brightness-125 transition">@${escapeHtml(a.handle)}</button>`;
+        }).join('');
+        els.mentionChips.innerHTML = html;
+      }
+
+      function renderMessages() {
+        const room = getActiveRoom();
+        els.chatMessages.innerHTML = room.messages.map(msg => {
+          if (msg.senderType === 'system') {
+            return `
+              <div class="flex justify-center">
+                <div class="max-w-2xl px-4 py-2.5 rounded-xl bg-surface-900 border border-slate-800 text-xs text-slate-300 text-center md-body shadow-sm">
+                  ${renderMarkdown(msg.text)}
+                </div>
+              </div>
+            `;
+          }
+
+          if (msg.senderType === 'user') {
+            return `
+              <div class="flex justify-end">
+                <div class="max-w-[88%] sm:max-w-[75%] bg-indigo-600 text-white rounded-2xl rounded-tr-sm px-4 py-2.5 shadow-md">
+                  <div class="flex items-center justify-between gap-3 mb-1">
+                    <span class="text-[11px] font-semibold text-indigo-100">Kamu</span>
+                    <span class="text-[10px] text-indigo-200/80">${formatTime(msg.timestamp)}</span>
+                  </div>
+                  <div class="text-sm md-body">${renderMarkdown(msg.text)}</div>
+                </div>
+              </div>
+            `;
+          }
+
+          // Agent message
+          const agent = state.agents.find(a => a.id === msg.agentId);
+          const colorKey = (agent && agent.color) || msg.color || 'blue';
+          const c = COLOR_MAP[colorKey] || COLOR_MAP.blue;
+          const badgeText = msg.mode === 'live' ? 'LIVE' : 'DEMO';
+          const badgeClass = msg.mode === 'live' ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300';
+          const initials = (msg.senderName || 'AI').slice(0, 2).toUpperCase();
+
+          return `
+            <div class="flex items-start gap-2.5 sm:gap-3 max-w-[95%] sm:max-w-[82%]">
+              <div class="w-8 h-8 rounded-lg bg-gradient-to-br ${c.avatar} flex items-center justify-center text-white font-bold text-xs shrink-0 mt-0.5 shadow-sm">
+                ${escapeHtml(initials)}
+              </div>
+              <div class="flex-1 min-w-0 bg-surface-900 border ${msg.error ? 'border-rose-500/40' : 'border-slate-800/90'} rounded-2xl rounded-tl-sm px-3.5 sm:px-4 py-2.5 shadow-sm">
+                <div class="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-xs font-bold ${c.text}">${escapeHtml(msg.senderName)}</span>
+                    ${msg.role ? `<span class="text-[10px] text-slate-500 hidden sm:inline">· ${escapeHtml(msg.role)}</span>` : ''}
+                    <span class="text-[9px] px-1.5 py-0.5 rounded font-semibold ${badgeClass}">${badgeText}</span>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-[10px] text-slate-500">${formatTime(msg.timestamp)}</span>
+                    <button data-copy-msg="${escapeHtml(msg.id)}" class="copy-msg-btn text-slate-500 hover:text-slate-200 transition" title="Salin jawaban">
+                      <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
+                </div>
+                <div class="text-sm text-slate-200 md-body">${renderMarkdown(msg.text)}</div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        scrollToBottom();
+      }
+
+      function scrollToBottom() {
+        requestAnimationFrame(() => {
+          els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
+        });
+      }
+
+      // Target Resolution (@mention parsing)
+      function resolveTargetAgents(text) {
+        const activeAgents = state.agents.filter(a => a.active);
+        if (activeAgents.length === 0) return [];
+
+        const lower = text.toLowerCase();
+        if (/@all\b/.test(lower)) {
+          return activeAgents;
+        }
+
+        const mentioned = [];
+        for (const agent of state.agents) {
+          const re = new RegExp(`@${agent.handle.toLowerCase()}\\b`, 'i');
+          if (re.test(lower)) {
+            mentioned.push(agent);
+          }
+        }
+
+        if (mentioned.length > 0) return mentioned;
+        return activeAgents;
+      }
+
+      // Expand quick slash commands
+      function expandCommand(rawText) {
+        const trimmed = rawText.trim();
+        if (trimmed.startsWith('/brainstorm')) {
+          const topic = trimmed.replace(/^\/brainstorm\s*/i, '') || 'ide produk digital baru';
+          return `[MODE BRAINSTORM] Mari brainstorm bareng tentang: "${topic}". Berikan 2–3 ide paling tajam sesuai spesialisasi masing-masing dan saling melengkapi.`;
+        }
+        if (trimmed.startsWith('/debat')) {
+          const topic = trimmed.replace(/^\/debat\s*/i, '') || 'pilihan strategi terbaik';
+          return `[MODE DEBAT SEHAT] Bahas pro, kontra, dan risiko dari: "${topic}". Berikan sudut pandang kritis sesuai role masing-masing!`;
+        }
+        if (trimmed.startsWith('/review')) {
+          const target = trimmed.replace(/^\/review\s*/i, '') || 'solusi terakhir di room ini';
+          return `[MODE REVIEW] Audit & berikan perbaikan konkret untuk: "${target}". Sebutkan kekurangan utama dan versi perbaikannya.`;
+        }
+        if (trimmed.startsWith('/rangkum')) {
+          return `[MODE RANGKUMAN] Rangkum diskusi kita sejauh ini di room ini menjadi 1 kesimpulan akhir + action items yang siap dieksekusi.`;
+        }
+        return trimmed;
+      }
+
+      // Build shared room transcript for an agent
+      function buildRoomPrompt(room, agent) {
+        const recent = room.messages
+          .filter(m => m.senderType !== 'system')
+          .slice(-state.contextWindow);
+
+        const transcript = recent.map(m => {
+          const label = m.senderType === 'user' ? 'USER' : `AGENT ${m.senderName.toUpperCase()} (@${m.handle || m.senderName.toLowerCase()})`;
+          return `[${label}]: ${m.text}`;
+        }).join('\n\n');
+
+        const otherAgents = state.agents
+          .filter(a => a.active && a.id !== agent.id)
+          .map(a => `@${a.handle} (${a.role})`)
+          .join(', ');
+
+        const systemPrompt = [
+          agent.systemPrompt,
+          `Konteks Room (#${room.name}): ${room.brief || 'Diskusi kolaboratif multi-AI.'}`,
+          `Kamu berada dalam satu room chat bersama User dan AI agent lain: ${otherAgents || 'tidak ada'}.`,
+          `Aturan: Jangan mengulang mentah-mentah jawaban agent lain. Tanggapi, lengkapi, atau koreksi poin mereka jika sudah ada di transkrip. Jawab padat, jelas, dan langsung ke inti.`
+        ].join('\n');
+
+        const userPrompt = `Berikut riwayat percakapan terbaru di room #${room.name}:\n\n${transcript}\n\nSekarang giliran kamu (${agent.name} / @${agent.handle}) untuk merespons.`;
+
+        return { systemPrompt, userPrompt };
+      }
+
+      // Live API Caller
+      async function callAgentAPI(agent, systemPrompt, userPrompt) {
+        const key = (agent.apiKey || '').trim();
+        if (!key) {
+          return { text: await generateDemoResponse(agent, userPrompt), mode: 'demo' };
+        }
+
+        try {
+          if (agent.provider === 'gemini') {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(agent.model)}:generateContent?key=${encodeURIComponent(key)}`;
+            const res = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                contents: [{ role: 'user', parts: [{ text: userPrompt }] }]
+              })
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
+            const out = data.candidates?.[0]?.content?.parts?.map(p => p.text).join('') || '';
+            if (!out) throw new Error('Respons Gemini kosong.');
+            return { text: out, mode: 'live' };
+          }
+
+          if (agent.provider === 'anthropic') {
+            const res = await fetch('https://api.anthropic.com/v1/messages', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-api-key': key,
+                'anthropic-version': '2023-06-01',
+                'anthropic-dangerous-direct-browser-access': 'true'
+              },
+              body: JSON.stringify({
+                model: agent.model,
+                max_tokens: 1024,
+                system: systemPrompt,
+                messages: [{ role: 'user', content: userPrompt }]
+              })
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
+            const out = data.content?.map(c => c.text).join('') || '';
+            if (!out) throw new Error('Respons Claude kosong.');
+            return { text: out, mode: 'live' };
+          }
+
+          // OpenRouter, Groq, or Custom OpenAI-Compatible
+          let endpoint = 'https://openrouter.ai/api/v1/chat/completions';
+          const headers = {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${key}`
+          };
+
+          if (agent.provider === 'groq') {
+            endpoint = 'https://api.groq.com/openai/v1/chat/completions';
+          } else if (agent.provider === 'openrouter') {
+            headers['HTTP-Referer'] = window.location.origin || 'https://nexusroom.local';
+            headers['X-Title'] = 'NexusRoom Multi-AI';
+          } else if (agent.provider === 'openai_compat') {
+            if (!agent.endpoint || !agent.endpoint.startsWith('https://')) {
+              throw new Error('Endpoint custom harus diawali https://');
+            }
+            endpoint = agent.endpoint.trim();
+          }
+
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              model: agent.model,
+              messages: [
+                { role: 'system', content: systemPrompt },
+                { role: 'user', content: userPrompt }
+              ],
+              temperature: 0.7
+            })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
+          const out = data.choices?.[0]?.message?.content || '';
+          if (!out) throw new Error('Respons API kosong.');
+          return { text: out, mode: 'live' };
+        } catch (err) {
+          return {
+            text: `Gagal konek ke **${agent.provider}** (\`${agent.model}\`): ${err.message}.\n\nCek kembali API Key atau model ID di pengaturan agent **${agent.name}**.`,
+            mode: 'live',
+            error: true
+          };
+        }
+      }
+
+      // Context-aware Demo Mode Responder (runs offline/without key so user can test immediately)
+      async function generateDemoResponse(agent, userPrompt) {
+        await new Promise(r => setTimeout(r, 450 + Math.random() * 450));
+
+        const room = getActiveRoom();
+        const nonSys = room.messages.filter(m => m.senderType !== 'system');
+        const lastUserMsg = [...nonSys].reverse().find(m => m.senderType === 'user');
+        const lastAgentMsg = [...nonSys].reverse().find(m => m.senderType === 'agent' && m.agentId !== agent.id);
+        const topic = (lastUserMsg ? lastUserMsg.text : 'proyek ini').replace(/@\w+/g, '').trim().slice(0, 120);
+
+        const peerRef = lastAgentMsg
+          ? `Menyambung poin dari **@${lastAgentMsg.handle || lastAgentMsg.senderName.toLowerCase()}**, `
+          : '';
+
+        const h = agent.handle.toLowerCase();
+        if (h.includes('gemini')) {
+          return `${peerRef}dari sisi **${agent.role}** untuk *"${topic}"*, ini blueprint cepatnya:\n\n1. **Alur Inti:** Pecah jadi 1 input utama + 1 output yang langsung bisa dipakai user tanpa ribet.\n2. **Stack Gratis:** Pakai arsitektur client-side + free-tier API agar biaya operasional tetap Rp0.\n3. **Langkah Berikutnya:** Saya lempar ke @claude untuk validasi teknis dan @muse untuk sentuhan UX/copywriting-nya.\n\n*(Mode Demo — isi API Key Google AI Studio di sidebar untuk respons live)*`;
+        }
+        if (h.includes('claude')) {
+          return `${peerRef}secara teknis (**${agent.role}**), ada 2 hal krusial untuk *"${topic}"*:\n\n- **Reliabilitas:** Selalu bungkus panggilan API dengan \`try/catch\` dan fallback state agar UI tidak crash saat rate-limit.\n- **Struktur Data:** Simpan state room & konteks pesan secara terpisah supaya pergantian model tidak memutus memori.\n\n\`\`\`js\n// Contoh pattern orchestrator ringan\nconst reply = await routeToAgent(targetAgent, sharedContext);\n\`\`\`\n\n*(Mode Demo — isi API Key OpenRouter/Anthropic untuk respons live)*`;
+        }
+        if (h.includes('muse')) {
+          return `${peerRef}dari kacamata **${agent.role}**, biar *"${topic}"* langsung nempel di kepala audiens:\n\n- **Hook Utama:** *"Kenapa buka 4 tab AI kalau semua bisa meeting bareng di 1 room?"*\n- **Angle Visual:** Bikin identitas warna tiap agent kontras supaya user langsung tahu siapa ngomong apa dalam 1 detik.\n- **CTA Halus:** Berikan tombol sekali klik untuk langsung nyoba tanpa daftar.\n\n*(Mode Demo — isi API Key OpenRouter/Gemini untuk respons live)*`;
+        }
+        return `${peerRef}sebagai **${agent.role}**, fokus saya di *"${topic}"* adalah memangkas kompleksitas:\n\n- Eliminasi fitur yang belum dipakai di versi awal (MVP).\n- Gunakan 1 API key gratis dulu untuk validasi alur, baru tambah model spesialis kalau traffic naik.\n\n*(Mode Demo — isi API Key di pengaturan ${agent.name} untuk mode Live)*`;
+      }
+
+      // Main Orchestrator: Send message & dispatch to agents
+      async function dispatchToAgents(targets) {
+        if (isGenerating || targets.length === 0) return;
+        isGenerating = true;
+        els.sendBtn.disabled = true;
+        els.continueRoundBtn.disabled = true;
+
+        const room = getActiveRoom();
+
+        try {
+          if (state.relayMode) {
+            // Sequential Relay Mode: Each agent reads the updated room including previous agent's reply!
+            for (const agent of targets) {
+              els.typingBar.classList.remove('hidden');
+              els.typingText.textContent = `${agent.name} (@${agent.handle}) sedang membaca room & mengetik...`;
+              scrollToBottom();
+
+              const { systemPrompt, userPrompt } = buildRoomPrompt(room, agent);
+              const result = await callAgentAPI(agent, systemPrompt, userPrompt);
+
+              room.messages.push({
+                id: 'msg-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+                senderType: 'agent',
+                agentId: agent.id,
+                senderName: agent.name,
+                handle: agent.handle,
+                role: agent.role,
+                color: agent.color,
+                text: result.text,
+                mode: result.mode,
+                error: Boolean(result.error),
+                timestamp: Date.now()
+              });
+              saveState();
+              renderMessages();
+              renderRooms();
+              lucide.createIcons();
+            }
+          } else {
+            // Parallel Mode: All target agents respond simultaneously based on current room state
+            els.typingBar.classList.remove('hidden');
+            els.typingText.textContent = `${targets.map(a => a.name).join(', ')} sedang mengetik bersamaan...`;
+            scrollToBottom();
+
+            const promises = targets.map(async agent => {
+              const { systemPrompt, userPrompt } = buildRoomPrompt(room, agent);
+              const result = await callAgentAPI(agent, systemPrompt, userPrompt);
+              return { agent, result };
+            });
+
+            const results = await Promise.all(promises);
+            for (const { agent, result } of results) {
+              room.messages.push({
+                id: 'msg-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+                senderType: 'agent',
+                agentId: agent.id,
+                senderName: agent.name,
+                handle: agent.handle,
+                role: agent.role,
+                color: agent.color,
+                text: result.text,
+                mode: result.mode,
+                error: Boolean(result.error),
+                timestamp: Date.now()
+              });
+            }
+            saveState();
+            renderMessages();
+            renderRooms();
+            lucide.createIcons();
+          }
+        } finally {
+          isGenerating = false;
+          els.typingBar.classList.add('hidden');
+          els.sendBtn.disabled = false;
+          els.continueRoundBtn.disabled = false;
+        }
+      }
+
+      // Event Handlers
+      els.chatForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (isGenerating) return;
+        const raw = els.chatInput.value.trim();
+        if (!raw) return;
+
+        const targets = resolveTargetAgents(raw);
+        if (targets.length === 0) {
+          showToast('Aktifkan minimal 1 AI agent di sidebar dulu.', 'error');
+          return;
+        }
+
+        const expanded = expandCommand(raw);
+        const room = getActiveRoom();
+        room.messages.push({
+          id: 'msg-' + Date.now(),
+          senderType: 'user',
+          senderName: 'Kamu',
+          text: expanded,
+          timestamp: Date.now()
+        });
+
+        els.chatInput.value = '';
+        els.chatInput.style.height = 'auto';
+        saveState();
+        renderMessages();
+        renderRooms();
+        lucide.createIcons();
+
+        await dispatchToAgents(targets);
+      });
+
+      // Auto-resize textarea & Enter to send
+      els.chatInput.addEventListener('input', () => {
+        els.chatInput.style.height = 'auto';
+        els.chatInput.style.height = Math.min(els.chatInput.scrollHeight, 128) + 'px';
+
+        const targets = resolveTargetAgents(els.chatInput.value);
+        if (els.chatInput.value.trim()) {
+          els.targetHint.textContent = `Target: ${targets.map(a => '@' + a.handle).join(', ') || 'Tidak ada agent aktif'}`;
+        } else {
+          els.targetHint.textContent = 'Tanpa @mention = kirim ke semua agent aktif';
+        }
+      });
+
+      els.chatInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          els.chatForm.requestSubmit();
+        }
+      });
+
+      // Delegated clicks for mentions, commands, copy buttons, rooms, agents
+      document.addEventListener('click', (e) => {
+        // Close modal buttons
+        const closeBtn = e.target.closest('[data-close-modal]');
+        if (closeBtn) {
+          closeModal(closeBtn.getAttribute('data-close-modal'));
+          return;
+        }
+
+        // Mention chip
+        const mentionBtn = e.target.closest('.mention-chip');
+        if (mentionBtn) {
+          const val = mentionBtn.getAttribute('data-mention');
+          els.chatInput.value = val + els.chatInput.value;
+          els.chatInput.focus();
+          els.chatInput.dispatchEvent(new Event('input'));
+          return;
+        }
+
+        // Slash command chip
+        const cmdBtn = e.target.closest('.cmd-chip');
+        if (cmdBtn) {
+          const cmd = cmdBtn.getAttribute('data-cmd');
+          els.chatInput.value = cmd + els.chatInput.value;
+          els.chatInput.focus();
+          els.chatInput.dispatchEvent(new Event('input'));
+          return;
+        }
+
+        // Copy message
+        const copyMsgBtn = e.target.closest('.copy-msg-btn');
+        if (copyMsgBtn) {
+          const msgId = copyMsgBtn.getAttribute('data-copy-msg');
+          const room = getActiveRoom();
+          const msg = room.messages.find(m => m.id === msgId);
+          if (msg) copyText(msg.text);
+          return;
+        }
+
+        // Copy code block
+        const copyCodeBtn = e.target.closest('.copy-code-btn');
+        if (copyCodeBtn) {
+          const code = decodeURIComponent(copyCodeBtn.getAttribute('data-copy-code') || '');
+          copyText(code);
+          return;
+        }
+
+        // Select Room
+        const roomBtn = e.target.closest('.room-item');
+        if (roomBtn) {
+          state.activeRoomId = roomBtn.getAttribute('data-room-id');
+          saveState();
+          renderAll();
+          closeSidebar();
+          return;
+        }
+
+        // Toggle Agent Active
+        const toggleAgentBtn = e.target.closest('[data-toggle-agent]');
+        if (toggleAgentBtn) {
+          const id = toggleAgentBtn.getAttribute('data-toggle-agent');
+          const ag = state.agents.find(a => a.id === id);
+          if (ag) {
+            ag.active = !ag.active;
+            saveState();
+            renderAll();
+            showToast(`${ag.name} ${ag.active ? 'diaktifkan' : 'dinonaktifkan'} di room`, 'info');
+          }
+          return;
+        }
+
+        // Edit Agent
+        const editAgentBtn = e.target.closest('[data-edit-agent]');
+        if (editAgentBtn) {
+          const id = editAgentBtn.getAttribute('data-edit-agent');
+          openAgentModal(id);
+          return;
+        }
+      });
+
+      // Sidebar open/close
+      els.openSidebarBtn.addEventListener('click', openSidebar);
+      els.closeSidebarBtn.addEventListener('click', closeSidebar);
+      els.sidebarBackdrop.addEventListener('click', closeSidebar);
+
+      // Toggle Relay Mode
+      els.toggleRelayBtn.addEventListener('click', () => {
+        state.relayMode = !state.relayMode;
+        saveState();
+        renderHeader();
+        lucide.createIcons();
+        showToast(
+          state.relayMode
+            ? 'Mode Estafet aktif: Agent saling membaca & menyambung jawaban'
+            : 'Mode Paralel aktif: Semua agent menjawab serentak',
+          'info'
+        );
+      });
+
+      // Continue 1 more agent-to-agent discussion round
+      els.continueRoundBtn.addEventListener('click', async () => {
+        if (isGenerating) return;
+        const activeAgents = state.agents.filter(a => a.active);
+        if (activeAgents.length < 2) {
+          showToast('Aktifkan minimal 2 agent untuk diskusi antar-agent.', 'error');
+          return;
+        }
+        const room = getActiveRoom();
+        room.messages.push({
+          id: 'msg-round-' + Date.now(),
+          senderType: 'system',
+          senderName: 'NexusRoom',
+          text: `Ronde diskusi lanjutan dimulai antar **${activeAgents.map(a => '@' + a.handle).join(', ')}**...`,
+          timestamp: Date.now()
+        });
+        renderMessages();
+        await dispatchToAgents(activeAgents);
+      });
+
+      // Clear chat
+      els.clearChatBtn.addEventListener('click', () => {
+        const room = getActiveRoom();
+        showConfirm(
+          `Bersihkan #${room.name}?`,
+          'Semua riwayat chat di room ini akan dihapus (konfigurasi agent & API key tetap aman).',
+          () => {
+            room.messages = [{
+              id: 'msg-cleared-' + Date.now(),
+              senderType: 'system',
+              senderName: 'NexusRoom',
+              text: `Riwayat room **#${room.name}** telah dibersihkan. Mulai perintah baru kapan saja!`,
+              timestamp: Date.now()
+            }];
+            saveState();
+            renderAll();
+            showToast('Chat room dibersihkan', 'success');
+          }
+        );
+      });
+
+      // Agent Modal logic
+      function openAgentModal(agentId = null) {
+        const ag = agentId ? state.agents.find(a => a.id === agentId) : null;
+        els.agentModalTitle.textContent = ag ? `Edit Agent: ${ag.name}` : 'Tambah AI Agent Baru';
+        els.agentIdInput.value = ag ? ag.id : '';
+        els.agentNameInput.value = ag ? ag.name : '';
+        els.agentHandleInput.value = ag ? ag.handle : '';
+        els.agentRoleInput.value = ag ? ag.role : '';
+        els.agentColorInput.value = ag ? ag.color : 'cyan';
+        els.agentProviderInput.value = ag ? ag.provider : 'gemini';
+        els.agentModelInput.value = ag ? ag.model : PROVIDER_DEFAULTS.gemini.model;
+        els.agentEndpointInput.value = ag ? (ag.endpoint || '') : '';
+        els.agentApiKeyInput.value = ag ? (ag.apiKey || '') : '';
+        els.agentApiKeyInput.type = 'password';
+        els.toggleKeyVisBtn.textContent = 'Tampilkan';
+        els.agentSystemPromptInput.value = ag
+          ? ag.systemPrompt
+          : 'Kamu adalah AI spesialis di room diskusi multi-agent. Jawab padat, praktis, dalam bahasa Indonesia, dan saling melengkapi dengan agent lain.';
+
+        els.customEndpointWrap.classList.toggle('hidden', els.agentProviderInput.value !== 'openai_compat');
+        els.deleteAgentBtn.classList.toggle('hidden', !ag || state.agents.length <= 1);
+        openModal('agentModal');
+      }
+
+      els.addAgentBtn.addEventListener('click', () => openAgentModal(null));
+
+      els.agentProviderInput.addEventListener('change', () => {
+        const p = els.agentProviderInput.value;
+        els.customEndpointWrap.classList.toggle('hidden', p !== 'openai_compat');
+        if (PROVIDER_DEFAULTS[p]) {
+          els.agentModelInput.value = PROVIDER_DEFAULTS[p].model;
+          if (PROVIDER_DEFAULTS[p].endpoint) {
+            els.agentEndpointInput.value = PROVIDER_DEFAULTS[p].endpoint;
+          }
+        }
+      });
+
+      els.toggleKeyVisBtn.addEventListener('click', () => {
+        const isPwd = els.agentApiKeyInput.type === 'password';
+        els.agentApiKeyInput.type = isPwd ? 'text' : 'password';
+        els.toggleKeyVisBtn.textContent = isPwd ? 'Sembunyikan' : 'Tampilkan';
+      });
+
+      els.agentForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = els.agentIdInput.value;
+        const cleanHandle = els.agentHandleInput.value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+        if (!cleanHandle) {
+          showToast('Handle hanya boleh huruf, angka, - atau _', 'error');
+          return;
+        }
+
+        const payload = {
+          name: els.agentNameInput.value.trim(),
+          handle: cleanHandle,
+          role: els.agentRoleInput.value.trim(),
+          color: els.agentColorInput.value,
+          provider: els.agentProviderInput.value,
+          model: els.agentModelInput.value.trim(),
+          endpoint: els.agentEndpointInput.value.trim(),
+          apiKey: els.agentApiKeyInput.value.trim(),
+          systemPrompt: els.agentSystemPromptInput.value.trim()
+        };
+
+        if (id) {
+          const idx = state.agents.findIndex(a => a.id === id);
+          if (idx !== -1) {
+            state.agents[idx] = { ...state.agents[idx], ...payload };
+          }
+          showToast(`Agent ${payload.name} diperbarui`, 'success');
+        } else {
+          state.agents.push({
+            id: 'agent-' + Date.now(),
+            active: true,
+            ...payload
+          });
+          showToast(`Agent ${payload.name} (@${payload.handle}) ditambahkan!`, 'success');
+        }
+
+        saveState();
+        renderAll();
+        closeModal('agentModal');
+      });
+
+      els.deleteAgentBtn.addEventListener('click', () => {
+        const id = els.agentIdInput.value;
+        const ag = state.agents.find(a => a.id === id);
+        if (!ag) return;
+        closeModal('agentModal');
+        showConfirm(
+          `Hapus ${ag.name}?`,
+          `Agent @${ag.handle} akan dihapus dari daftar room.`,
+          () => {
+            state.agents = state.agents.filter(a => a.id !== id);
+            saveState();
+            renderAll();
+            showToast(`Agent ${ag.name} dihapus`, 'info');
+          }
+        );
+      });
+
+      // Room Modal (New & Edit Brief)
+      els.newRoomBtn.addEventListener('click', () => {
+        els.roomModalTitle.textContent = 'Buat Room Baru';
+        els.roomEditIdInput.value = '';
+        els.roomNameInput.value = '';
+        els.roomBriefInput.value = '';
+        openModal('roomModal');
+      });
+
+      els.editBriefBtn.addEventListener('click', () => {
+        const room = getActiveRoom();
+        els.roomModalTitle.textContent = `Edit Room #${room.name}`;
+        els.roomEditIdInput.value = room.id;
+        els.roomNameInput.value = room.name;
+        els.roomBriefInput.value = room.brief || '';
+        openModal('roomModal');
+      });
+
+      els.roomForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const editId = els.roomEditIdInput.value;
+        const name = els.roomNameInput.value.trim().toLowerCase().replace(/\s+/g, '-');
+        const brief = els.roomBriefInput.value.trim();
+
+        if (editId) {
+          const room = state.rooms.find(r => r.id === editId);
+          if (room) {
+            room.name = name || room.name;
+            room.brief = brief;
+          }
+          showToast('Room brief diperbarui', 'success');
+        } else {
+          const newRoom = {
+            id: 'room-' + Date.now(),
+            name: name || 'room-baru',
+            brief: brief || 'Kolaborasi multi-AI agent.',
+            messages: [{
+              id: 'msg-init-' + Date.now(),
+              senderType: 'system',
+              senderName: 'NexusRoom',
+              text: `Room **#${name || 'room-baru'}** dibuat! Brief: *${brief || 'Kolaborasi multi-AI agent.'}*`,
+              timestamp: Date.now()
+            }]
+          };
+          state.rooms.push(newRoom);
+          state.activeRoomId = newRoom.id;
+          showToast(`Room #${newRoom.name} dibuat`, 'success');
+        }
+        saveState();
+        renderAll();
+        closeModal('roomModal');
+        closeSidebar();
+      });
+
+      // Guide & Settings Modals
+      els.openFreeGuideBtn.addEventListener('click', () => {
+        openModal('guideModal');
+        closeSidebar();
+      });
+
+      els.openSettingsBtn.addEventListener('click', () => {
+        els.contextWindowSlider.value = state.contextWindow;
+        els.contextWindowVal.textContent = `${state.contextWindow} pesan`;
+        openModal('settingsModal');
+        closeSidebar();
+      });
+
+      els.contextWindowSlider.addEventListener('input', () => {
+        state.contextWindow = Number(els.contextWindowSlider.value);
+        els.contextWindowVal.textContent = `${state.contextWindow} pesan`;
+        saveState();
+      });
+
+      // Export Chat as Markdown
+      els.exportChatBtn.addEventListener('click', () => {
+        const room = getActiveRoom();
+        const lines = [
+          `# NexusRoom: #${room.name}`,
+          `> Brief: ${room.brief || '-'}`,
+          '',
+          ...room.messages.map(m => {
+            const who = m.senderType === 'user' ? 'Kamu' : (m.senderName || 'System');
+            return `### ${who} (${formatTime(m.timestamp)})\n${m.text}\n`;
+          })
+        ];
+        const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `nexusroom-${room.name}.md`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast(`Diekspor ke nexusroom-${room.name}.md`, 'success');
+      });
+
+      // Export Config (stripping API keys for safety)
+      els.exportConfigBtn.addEventListener('click', () => {
+        const safeExport = {
+          ...state,
+          agents: state.agents.map(a => ({ ...a, apiKey: '' }))
+        };
+        const blob = new Blob([JSON.stringify(safeExport, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'nexusroom-backup.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('Backup JSON diunduh (tanpa API key demi keamanan)', 'success');
+      });
+
+      // Reset to defaults
+      els.resetDefaultBtn.addEventListener('click', () => {
+        closeModal('settingsModal');
+        showConfirm(
+          'Reset semua data?',
+          'Semua room, chat, dan pengaturan agent akan kembali ke default awal.',
+          () => {
+            state = getDefaultState();
+            saveState();
+            renderAll();
+            showToast('Aplikasi di-reset ke pengaturan awal', 'info');
+          }
+        );
+      });
+
+      // Confirm modal buttons
+      els.confirmCancelBtn.addEventListener('click', () => {
+        confirmCallback = null;
+        closeModal('confirmModal');
+      });
+
+      els.confirmOkBtn.addEventListener('click', () => {
+        const cb = confirmCallback;
+        confirmCallback = null;
+        closeModal('confirmModal');
+        if (typeof cb === 'function') cb();
+      });
+
+      // Initial render
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
