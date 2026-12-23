@@ -44,13 +44,13 @@ const AGENT_PROFILES = {
 const TOOLS = [
   {
     name: 'ask_gemini',
-    description: 'Kirim perintah, pertanyaan, riset, atau tugas coding langsung ke Google Gemini (gemini-2.5-flash) dari Muse.',
+    description: 'Kirim perintah, pertanyaan, riset, atau tugas coding langsung ke Google Gemini (gemini-3.5-flash-lite) dari Muse.',
     inputSchema: {
       type: 'object',
       properties: {
         prompt: { type: 'string', description: 'Instruksi atau pertanyaan untuk Gemini.' },
         context: { type: 'string', description: 'Konteks tambahan opsional dari percakapan Muse.' },
-        model: { type: 'string', description: 'Model Gemini opsional (default: gemini-2.5-flash).' }
+        model: { type: 'string', description: 'Model Gemini opsional (default: gemini-3.5-flash-lite).' }
       },
       required: ['prompt']
     }
@@ -120,7 +120,7 @@ async function fetchJson(url, options) {
   }
 }
 
-async function callGemini(systemPrompt, userPrompt, model = 'gemini-2.5-flash') {
+async function callGemini(systemPrompt, userPrompt, model = 'gemini-3.5-flash-lite') {
   const key = process.env.GEMINI_API_KEY;
   if (!key) {
     throw new Error('GEMINI_API_KEY belum diset di Vercel Environment Variables.');
@@ -248,7 +248,7 @@ async function runAgent(agentKey, prompt, extraContext = '') {
   }
 
   try {
-    const out = await callGemini(profile.system, fullPrompt, 'gemini-2.5-flash');
+    const out = await callGemini(profile.system, fullPrompt, 'gemini-3.5-flash-lite');
     const engine = agentKey === 'gemini'
       ? 'Gemini 2.5 Flash'
       : `Gemini 2.5 Flash (persona ${profile.name})`;
@@ -264,7 +264,7 @@ async function handleToolCall(name, args = {}) {
     const prompt = cleanText(args.prompt, 'prompt');
     if (!prompt) throw new Error('Parameter "prompt" wajib diisi.');
     const context = cleanText(args.context, 'context');
-    const model = cleanText(args.model, 'model') || 'gemini-2.5-flash';
+    const model = cleanText(args.model, 'model') || 'gemini-3.5-flash-lite';
     const prefix = context ? `Konteks dari Muse:\n${context}\n\n` : '';
     return callGemini(AGENT_PROFILES.gemini.system, `${prefix}${prompt}`, model);
   }
